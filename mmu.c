@@ -79,8 +79,9 @@ void ram_init() {
 
 uint8_t read_ram( uint8_t bank, uint16_t addr ) {
 #ifdef C256
-   bank = bank << 6 | 0x3f;
-   *(volatile uint8_t*)0xf016 = bank;
+   *(volatile uint8_t*)0xf002 = bank | 0xc0;
+   *(volatile uint8_t*)0xf00c = bank | 0xc0;
+   *(volatile uint8_t*)0xf016 = bank << 6 | 0x3f;;
 #endif
   *(volatile uint16_t*)0xf01b = addr;
   asm volatile( "jsr $f001\n" ::: "a","x","y","c","v" );
@@ -89,8 +90,9 @@ uint8_t read_ram( uint8_t bank, uint16_t addr ) {
 
 void write_ram( uint8_t bank, uint16_t addr, uint8_t val ) {
 #ifdef C256
-   bank = bank << 6 | 0x3f;
-   *(volatile uint8_t*)0xf04f = bank;
+   *(volatile uint8_t*)0xf03b = bank | 0xc0;
+   *(volatile uint8_t*)0xf045 = bank | 0xc0;
+   *(volatile uint8_t*)0xf04f = bank << 6 | 0x3f;
 #endif
   *(volatile uint16_t*)0xf057 = addr;
   *(volatile uint8_t*)0xf000 = val;

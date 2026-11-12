@@ -2,7 +2,7 @@
 
 int main(){
   console_init();
-  console_print( "Sched test" );
+  console_print( "Scheduler test" );
 
   uint8_t buffer[ 10240 ];
   uint8_t buffer2[10240 ];
@@ -66,6 +66,8 @@ int main(){
   write_ram( 2, 0x1c27, 0xea );
 
   sched_init();
+
+  sched_start();
 
   PANIC("");
 }
