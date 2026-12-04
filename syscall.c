@@ -12,14 +12,10 @@ void syscall_processing(){
   uint8_t bank = *(volatile uint8_t*)0xf901;
   uint16_t program_counter = read_ram( bank, 0x100 | hw_stack_ptr + 3 + 2 ) | (uint16_t) read_ram( bank, 0x100 | hw_stack_ptr + 3 + 3 ) << 8;
   uint8_t syscall_number = read_ram( bank, program_counter - 1 );
-#if 0
-  char buffer[ 100 ] = "CAUGHT SYSCALL ";
-  buffer[ 15 ] = "0123456789ABCDEF"[syscall_number >> 4];
-  buffer[ 16 ] = "0123456789ABCDEF"[syscall_number & 0xf];
-#else
+
   char buffer[ 100 ];
   sprintf( buffer, "Caught syscall 0x%02x", syscall_number );
-#endif
+
   console_print( buffer );
 
   switch( syscall_number ) {
@@ -51,10 +47,13 @@ void syscall_processing(){
 
 void null_scheduler(){}
 
+uint16_t after_syscall_global;
+
 void syscall_init(){
 start_of_syscall_trampoline_asm_blob:
   asm volatile(
     "jmp skip_syscall_trampoline\n"
+    "cld\n"
     "pha\n"
     "txa\n"
     "pha\n"
@@ -83,10 +82,7 @@ start_of_syscall_trampoline_asm_blob:
     "sta $d50a\n"
     "lda #$01\n"
     "sta $d509\n"
-  //"lda $f838\n"
-  //"and #$03\n"
-  //"sta $f901\n"
-    "nop\nnop\nnop\nnop\nnop\nnop\n"
+    "nop\nnop\nnop\nnop\nnop\n"
     ".byte 0x20\n" // jsr
   );
 syscall_processing_address_label:
@@ -109,7 +105,6 @@ after_syscall_processing:
     "lda $f900\n"
     "tax\n"
     "txs\n" // restore hardware stack pointer
-  //"leave_isr:\n"
     "pla\n"
     "tay\n"
     "pla\n"
@@ -131,9 +126,6 @@ after_syscall_processing:
     "sta $d50a\n"
     "lda #$01\n"
     "sta $d509\n"
-  //"lda $d01a\n"
-  //"ora #$02\n"
-  //"sta $d01a\n"
     "lda #$01\n"
     "sta $d019\n"
     "lda $dc0d\n" // clear CIA #1
@@ -161,12 +153,17 @@ end_of_syscall_trampoline_asm_blob:
   *(volatile uint8_t*)0xfffe = 0x00;
   *(volatile uint8_t*)0xffff = 0xf8;
 
+  after_syscall_global = (uint16_t)&&after_syscall_processing;
+
   console_print("Installed syscall trampoline");
 }
 
 void init(){
   // put the hardware stack at 0
   write_ram( BANK, 0xf900, 0 );
+
+  // first user program in bank 1
+  write_ram( 1, 0xf901, 1 );
 
   // cpu flags
   write_ram( BANK, 0x0104, 0x20 );
