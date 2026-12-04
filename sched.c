@@ -20,6 +20,11 @@ struct proc {
 
 struct proc process_table[NPROC];
 
+extern uint16_t after_syscall_global;
+extern uint16_t scheduler_global;
+extern uint16_t set_zero_page_hw_stack_global;
+extern uint16_t switch_to_user_mode_global;
+
 void sched_init(){
   console_print("Round robin scheduler");
 }
@@ -28,9 +33,8 @@ void rr_scheduler(){
   uint8_t bank = *(volatile uint8_t*)0xf901;
   process_table[bank-1].process_context.sp = *(volatile uint8_t*)0xf900;
 
-  *(volatile uint8_t*)0xf838 = (bank ^ 0x03) | 0xf0;
-  *(volatile uint8_t*)0xf842 = (bank ^ 0x03) | 0xf0;
-  *(volatile uint8_t*)0xf84c = (bank << 6 ^ 0xc0) | 0x3f;
+  *(volatile uint8_t*)set_zero_page_hw_stack_global = bank ^ 0x03;
+  *(volatile uint8_t*)switch_to_user_mode_global = (bank << 6 ^ 0xc0) | 0x3f;
   bank ^= 0x3;
   *(volatile uint8_t*)0xf901 = bank;
   *(volatile uint8_t*)0xf900 = process_table[bank-1].process_context.sp;
@@ -58,13 +62,10 @@ void sched_start(){
 
 #ifdef C256
   // jump to desired bank
-  *(volatile uint8_t*)(0xf846+6) = 1 << 6 | 0x3f;
+  *(volatile uint8_t*)switch_to_user_mode_global = 1 << 6 | 0x3f;
 
-  // set zero page
-  *(volatile uint8_t*)(0xf832+6) = 1 | 0xf0;
-
-  // set hw stack
-  *(volatile uint8_t*)(0xf83c+6) = 1 | 0xf0;
+  // set zero page and hw stack
+  *(volatile uint8_t*)set_zero_page_hw_stack_global = 1;
 #endif
 
   // put the hardware stack at 0
@@ -82,7 +83,7 @@ void sched_start(){
   write_ram( 2, 0x0105, 0x18 );
   write_ram( 2, 0x0106, 0x1c );
 
-  *(volatile uint16_t*)0xf885 = (uint16_t)rr_scheduler;
+  *(volatile uint16_t*)scheduler_global = (uint16_t)rr_scheduler;
 
   process_table[0].state = process_table[1].state = RUNNABLE;
   strcpy( process_table[0].name, "99bugs" );
@@ -94,8 +95,11 @@ void sched_start(){
   process_table[0].process_context.bank = 1;
   process_table[1].process_context.bank = 2;
 
+  *(uint16_t*)((volatile uint8_t*)&&jump_to_trampoline_label+1) = after_syscall_global;
+
+jump_to_trampoline_label:
   asm volatile(
-    "jmp $f837\n"
+    "jmp $ffff\n"
     ::: "a","x","y","c","v"
   );
 }

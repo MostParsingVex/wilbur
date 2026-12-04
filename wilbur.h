@@ -22,4 +22,4 @@ void sched_start();
 
 void init();
 
-#define PANIC(x) console_print("Kernel panic!"); console_print(x); for(;;);
+#define PANIC(x) console_print("Kernel panic!"); console_print(x); for(;;){}
