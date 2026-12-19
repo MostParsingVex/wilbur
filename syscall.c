@@ -12,14 +12,10 @@ void syscall_processing(){
   uint8_t bank = *(volatile uint8_t*)0xf901;
   uint16_t program_counter = read_ram( bank, 0x100 | hw_stack_ptr + 3 + 2 ) | (uint16_t) read_ram( bank, 0x100 | hw_stack_ptr + 3 + 3 ) << 8;
   uint8_t syscall_number = read_ram( bank, program_counter - 1 );
-#if 0
-  char buffer[ 100 ] = "CAUGHT SYSCALL ";
-  buffer[ 15 ] = "0123456789ABCDEF"[syscall_number >> 4];
-  buffer[ 16 ] = "0123456789ABCDEF"[syscall_number & 0xf];
-#else
+
   char buffer[ 100 ];
   sprintf( buffer, "Caught syscall 0x%02x", syscall_number );
-#endif
+
   console_print( buffer );
 
   switch( syscall_number ) {
@@ -51,10 +47,16 @@ void syscall_processing(){
 
 void null_scheduler(){}
 
+uint16_t after_syscall_global;
+uint16_t scheduler_global;
+uint16_t set_zero_page_hw_stack_global;
+uint16_t switch_to_user_mode_global;
+
 void syscall_init(){
 start_of_syscall_trampoline_asm_blob:
   asm volatile(
     "jmp skip_syscall_trampoline\n"
+    "cld\n"
     "pha\n"
     "txa\n"
     "pha\n"
@@ -83,10 +85,6 @@ start_of_syscall_trampoline_asm_blob:
     "sta $d50a\n"
     "lda #$01\n"
     "sta $d509\n"
-  //"lda $f838\n"
-  //"and #$03\n"
-  //"sta $f901\n"
-    "nop\nnop\nnop\nnop\nnop\nnop\n"
     ".byte 0x20\n" // jsr
   );
 syscall_processing_address_label:
@@ -96,20 +94,28 @@ syscall_processing_address_label:
 after_syscall_processing:
   asm volatile (
 "leave_isr:\n"
-    "lda #$f1\n" // zero page in bank n
+    ".byte 0xa9\n" // lda #$f1, zero page and hw stack in bank n
+  //"lda #$f1\n" // zero page and hw stack in bank n
+  );
+set_zero_page_hw_stack_label:
+  asm volatile (
+    ".byte 0xf1\n"
     "sta $d508\n"
+    "sta $d50a\n"
     "lda #$00\n"
     "sta $d507\n"
-    "lda #$f1\n" //hw stack in bank n
-    "sta $d50a\n"
     "lda #$01\n"
     "sta $d509\n"
-    "lda #$7f\n" // switch to user mode
+    ".byte 0xa9\n" // lda #$7f, configure MMU for user mode
+  );
+switch_to_user_mode_label:
+  asm volatile (
+    ".byte 0x7f\n"
+  //"lda #$7f\n" // switch to user mode
     "sta $ff00\n"
     "lda $f900\n"
     "tax\n"
     "txs\n" // restore hardware stack pointer
-  //"leave_isr:\n"
     "pla\n"
     "tay\n"
     "pla\n"
@@ -123,17 +129,13 @@ after_syscall_processing:
     "sta $f900\n" // pointer to hardware stack to 0xf900
     "lda #$3e\n" // switch to kernel mode
     "sta $ff00\n"
-    "lda #$f0\n" // zero page in bank 0
+    "lda #$f0\n" // zero page and hw stack in bank 0
     "sta $d508\n"
+    "sta $d50a\n"
     "lda #$00\n"
     "sta $d507\n"
-    "lda #$f0\n" // hw stack in bank 0
-    "sta $d50a\n"
     "lda #$01\n"
     "sta $d509\n"
-  //"lda $d01a\n"
-  //"ora #$02\n"
-  //"sta $d01a\n"
     "lda #$01\n"
     "sta $d019\n"
     "lda $dc0d\n" // clear CIA #1
@@ -155,11 +157,17 @@ end_of_syscall_trampoline_asm_blob:
   // syscall dispatch
   *(volatile uint16_t*)(0xf800 + &&syscall_processing_address_label - &&start_of_syscall_trampoline_asm_blob - 3) = (uint16_t)syscall_processing;
 
-  *(volatile uint16_t*)(0xf800 + &&scheduler_label - &&start_of_syscall_trampoline_asm_blob - 3) = (uint16_t)null_scheduler;
+  set_zero_page_hw_stack_global = 0xf800 + &&set_zero_page_hw_stack_label - &&start_of_syscall_trampoline_asm_blob - 3;
+
+  switch_to_user_mode_global = 0xf800 + &&switch_to_user_mode_label - &&start_of_syscall_trampoline_asm_blob - 3;
+
+  scheduler_global = 0xf800 + &&scheduler_label - &&start_of_syscall_trampoline_asm_blob - 3;
+  *(volatile uint16_t*)scheduler_global = (uint16_t)null_scheduler;
 
   // interrupt vector
-  *(volatile uint8_t*)0xfffe = 0x00;
-  *(volatile uint8_t*)0xffff = 0xf8;
+  *(volatile uint16_t*)0xfffe = 0xf800;
+
+  after_syscall_global = 0xf800 + &&after_syscall_processing - &&start_of_syscall_trampoline_asm_blob - 3;
 
   console_print("Installed syscall trampoline");
 }
@@ -167,6 +175,9 @@ end_of_syscall_trampoline_asm_blob:
 void init(){
   // put the hardware stack at 0
   write_ram( BANK, 0xf900, 0 );
+
+  // first user program in bank 1
+  write_ram( 1, 0xf901, 1 );
 
   // cpu flags
   write_ram( BANK, 0x0104, 0x20 );
@@ -177,17 +188,17 @@ void init(){
 
 #ifdef C256
   // jump to desired bank
-  *(volatile uint8_t*)(0xf846+6) = BANK << 6 | 0x3f;
+  *(volatile uint8_t*)switch_to_user_mode_global = BANK << 6 | 0x3f;
 
-  // set zero page
-  *(volatile uint8_t*)(0xf832+6) = BANK | 0xf0;
-
-  // set hw stack
-  *(volatile uint8_t*)(0xf83c+6) = BANK | 0xf0;
+  // set zero page and hw stack
+  *(volatile uint8_t*)set_zero_page_hw_stack_global = BANK;
 #endif
 
+  *(uint16_t*)((volatile uint8_t*)&&jump_to_trampoline_label+1) = after_syscall_global;
+
+jump_to_trampoline_label:
   asm volatile(
-    "jmp $f837\n"
+    "jmp $ffff\n"
     ::: "a","x","y","c","v"
   );
 }
