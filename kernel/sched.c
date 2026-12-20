@@ -1,5 +1,9 @@
+// FIXME There are some platform specific parts (e.g. asm trampole)
+// that need to be moved elsewhere
+
 #include"wilbur.h"
 #include<string.h>
+
 enum procstate { UNUSED, EMBRYO, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
 struct context {

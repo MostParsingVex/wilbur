@@ -1,3 +1,5 @@
+// FIXME: There are some platform specific parts that need to be moved elsewhere
+
 #include"syscall.h"
 #include"wilbur.h"
 
