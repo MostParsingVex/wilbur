@@ -1,7 +1,7 @@
 use std::env;
 use std::fs;
 
-use y65::EhBasicMapper;
+use y65::WilburMapper;
 use y65::M6502;
 
 fn main() {
@@ -16,7 +16,7 @@ fn main() {
             pc: 0, // to be initialized below
             sp: 0xfd,
             flags: 0xf7,
-            ram: &mut EhBasicMapper { ram: [0; 65536] },
+            ram: &mut WilburMapper { ram: [0; 65536] },
             c: 0,
         };
 
@@ -30,6 +30,8 @@ fn main() {
                             my6502.ram.set(i + num as usize, *b);
                         }
 
+                        // syscall entry
+                        
                         my6502.pc =
                             my6502.ram.get(0xfffc) as u16 | (my6502.ram.get(0xfffd) as u16) << 8;
 

@@ -18,11 +18,11 @@ impl Mapper for TestMapper {
     }
 }
 
-pub struct EhBasicMapper {
+pub struct WilburMapper {
     pub ram: [u8; 65536],
 }
 
-impl Mapper for EhBasicMapper {
+impl Mapper for WilburMapper {
     fn get(&mut self, addr: usize) -> u8 {
         if addr == 0xf004 {
             if let Some(result) = io::BufReader::new(io::stdin()).bytes().next() {
@@ -42,10 +42,6 @@ impl Mapper for EhBasicMapper {
             self.ram[addr] = val;
         }
     }
-}
-
-pub struct WilburMapper {
-    pub ram: [u8; 65536],
 }
 
 pub struct M6502<'a> {
