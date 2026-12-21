@@ -12,6 +12,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    - name: Format
+      working-directory: y65
+      run: cargo fmt --all
     - name: Build
       working-directory: y65
       run: cargo build --verbose
