@@ -5,8 +5,6 @@ on: [ push ]
 env:
   CARGO_TERM_COLOR: always
 
-working-directory: y65
-
 jobs:
   build:
 
@@ -15,4 +13,5 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Build
+      working-directory: y65
       run: cargo build --verbose
