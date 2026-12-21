@@ -21,7 +21,7 @@ fn main() {
         };
 
         match fs::read(file_path) {
-            Ok(bytes) => {
+Ok(bytes) => {
                 let address = &args[2];
 
                 match address.parse::<u16>() {
