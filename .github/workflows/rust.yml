@@ -5,6 +5,8 @@ on: [ push ]
 env:
   CARGO_TERM_COLOR: always
 
+working-directory: y65
+
 jobs:
   build:
 
