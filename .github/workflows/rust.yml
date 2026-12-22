@@ -7,7 +7,6 @@ jobs:
   formatting:
     name: cargo fmt
     runs-on: ubuntu-latest
-    working-directory: y65
     steps:
       - uses: actions/checkout@v4
       # Ensure rustfmt is installed and setup problem matcher
