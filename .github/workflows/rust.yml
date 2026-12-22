@@ -1,20 +1,18 @@
-name: Rust
-
-on: [ push ]
-
-env:
-  CARGO_TERM_COLOR: always
+name: "Test Suite"
+on:
+  push:
+  pull_request:
 
 jobs:
-  build:
-
+  formatting:
+    name: cargo fmt
     runs-on: ubuntu-latest
-
+    working-directory: y65
     steps:
-    - uses: actions/checkout@v4
-    - name: Format
-      working-directory: y65
-      run: cargo fmt --all
-    - name: Build
-      working-directory: y65
-      run: cargo build --verbose
+      - uses: actions/checkout@v4
+      # Ensure rustfmt is installed and setup problem matcher
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: rustfmt
+      - name: Rustfmt Check
+        uses: actions-rust-lang/rustfmt@v1
